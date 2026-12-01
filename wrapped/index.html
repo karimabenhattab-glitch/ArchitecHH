@@ -592,14 +592,14 @@ const Music = (() => {
     },
     toggle() { muted = !muted; if (master) master.gain.setTargetAtTime(muted ? 0 : MV, ac.currentTime, .15); return muted; },
     suspend(s) { if (ac) s ? ac.suspend() : ac.resume(); },
-    // Jubel: leises Klatschen aus gefiltertem Rauschen
+    // Jubel: ganz leises, weiches Rascheln (sanft)
     cheer() {
       if (!ac || muted) return;
       const t0 = ac.currentTime + .05;
-      for (let i = 0; i < 70; i++) {
-        const t = t0 + Math.pow(Math.random(), .8) * 2.4, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
-        s.buffer = noise; f.type = "bandpass"; f.frequency.value = 1200 + Math.random() * 2200; f.Q.value = .8;
-        g.gain.setValueAtTime(.05 + Math.random() * .05, t); g.gain.exponentialRampToValueAtTime(.001, t + .06 + Math.random() * .05);
+      for (let i = 0; i < 24; i++) {
+        const t = t0 + Math.pow(Math.random(), .8) * 3.2, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+        s.buffer = noise; f.type = "bandpass"; f.frequency.value = 700 + Math.random() * 900; f.Q.value = .6;
+        g.gain.setValueAtTime(.008 + Math.random() * .01, t); g.gain.exponentialRampToValueAtTime(.001, t + .1 + Math.random() * .06);
         s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random() * .15); s.stop(t + .16);
       }
     },
