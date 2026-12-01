@@ -429,6 +429,20 @@ header.top .icon-btn[aria-pressed="true"] { background: var(--hdr-on); color: va
 @media print { #print .cloud { font-size: 1rem; } }
 
 </style>
+<style id="addon2">
+.actcard { display: grid; gap: 8px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); border-left: 8px solid var(--accent); background: var(--surface); color: var(--text); }
+.actcard .src { font-size: .8rem; font-weight: 700; color: var(--text2); }
+.actcard .actmeta { font-size: .9rem; color: var(--text2); }
+.actgrid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.actgrid label { display: grid; gap: 2px; font-size: .8rem; font-weight: 700; color: var(--text2); }
+.actgrid .inp { min-height: 42px; font-size: 1rem; padding: 6px 10px; flex: none; width: 100%; }
+@media (max-width: 720px) { .actgrid { grid-template-columns: 1fr 1fr; } .actgrid .fa { grid-column: 1 / -1; } }
+.actsaved { font-size: .8rem; font-weight: 700; color: #1B6B3F; min-height: 1em; }
+.pool { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin-top: 10px; }
+.pool h3 { margin: 0 0 6px; font-size: 1rem; }
+.dropzone.big { min-height: 76px; text-align: center; display: grid; place-items: center; }
+.dropzone.big > .hint { margin: 0; }
+</style>
 </head>
 <body>
 <script>
@@ -522,6 +536,23 @@ var STR = {
   removeConfirm: ["Diesen Eintrag entfernen?"],
   removeAria: ["Eintrag entfernen: {t}"],
   stickersTitle: ["Sticker"],
+  actTextLbl: ["Maßnahme"],
+  actDueLbl: ["Bis wann"],
+  actOwnerLbl: ["Wer übernimmt"],
+  actDuePh: ["z. B. 15.01. oder KW 3"],
+  actOwnerPh: ["Name"],
+  actSaved: ["✓ gespeichert"],
+  actFrom: ["aus: {q}"],
+  actNoneSet: ["noch offen"],
+  printDue: ["bis"],
+  printOwner: ["wer"],
+  pPoolTitle: ["Sticker aus dem Rückblick"],
+  pPoolHint: ["Ziehe einen Sticker in das Feld darunter oder tippe auf „→ Maßnahme“, um ihn als eigene Maßnahme zu übernehmen."],
+  pDropHint: ["Sticker hierher ziehen, um ihn als Maßnahme zu übernehmen."],
+  pAllActs: ["Alle Maßnahmen der Gruppe"],
+  pTaken: ["Sticker als Maßnahme übernommen."],
+  pTakeUsed: ["Dieser Sticker wurde schon übernommen."],
+  pPoolEmpty: ["Noch keine Sticker da."],
   actionsTitle: ["Maßnahmen"],
   recapTitle: ["Rückblick auf die Sticker"],
   noneYet: ["Noch nichts da."],
@@ -587,6 +618,7 @@ var RT = (function () {
       var id = Number(x.id); var txt = clean(x.t, x.k === 'act' ? LIMITS.action : LIMITS.sticker);
       if (!isFinite(id) || !txt) return;
       var o = { id: id, k: x.k, t: txt, u: x.u === true };
+      if (x.k === 'act') { var sr = x.s; if (sr === 'q1' || sr === 'q2' || sr === 'q3') o.s = sr; var dd = clean(x.d, 40), ow = clean(x.o, 60); if (dd) o.d = dd; if (ow) o.o = ow; }
       var px = (x.x === null || x.x === undefined) ? NaN : Number(x.x), py = (x.y === null || x.y === undefined) ? NaN : Number(x.y);
       if (isFinite(px) && isFinite(py)) { o.x = Math.max(0, Math.min(100, px)); o.y = Math.max(0, Math.min(100, py)); }
       by[x.k].push(o);
@@ -690,7 +722,10 @@ var RT = (function () {
       phase: function (pin, p) { return rpc('rt_phase', { p_pin: pin, p_phase: p }); },
       reset: function (pin) { return rpc('rt_reset', { p_pin: pin }); },
       move: function (pin, id, x, y) { return rpc('rt_move', { p_pin: pin, p_id: id, p_x: x, p_y: y }); },
-      promote: function (pin, id) { return rpc('rt_promote', { p_pin: pin, p_id: id }); }
+      promote: function (pin, id) { return rpc('rt_promote', { p_pin: pin, p_id: id }); },
+      board: function (dev) { return rpc('rt_board', { p_device: dev }); },
+      take: function (dev, id) { return rpc('rt_take', { p_device: dev, p_id: id }); },
+      setAct: function (pin, id, text, due, owner) { return rpc('rt_update_act', { p_pin: pin, p_id: id, p_t: text, p_due: due, p_owner: owner }); }
     };
   })();
 
@@ -861,8 +896,9 @@ var RT = (function () {
   function render() {
     var m = main(); m.textContent = '';
     bd = null;
+    clearTimeout(boardTimer);
     if (phase === 'stickers') renderStickers(m);
-    else if (phase === 'actions') renderActions(m);
+    else if (phase === 'actions') { renderActions(m); buildPool(); }
     else renderClosed(m);
     updateViews();
   }
@@ -911,6 +947,83 @@ var RT = (function () {
         h('h2', { text: t('pActionsMine') }),
         h('ul', { id: 'mineList', class: 'notes' })])
     ]));
+  }
+
+  /* ---------- Sticker aus dem Rückblick übernehmen (Drag and Drop oder Button) ---------- */
+  var boardTimer = null, boardData = null, boardSig = '';
+  function buildPool() {
+    var sec = main().querySelector('section'); if (!sec || !$('mineList')) return;
+    var drop = h('div', { id: 'pDrop', class: 'dropzone big' }, [h('p', { class: 'hint', text: t('pDropHint') })]);
+    drop.addEventListener('dragover', function (e) { e.preventDefault(); try { e.dataTransfer.dropEffect = 'copy'; } catch (x) { } drop.classList.add('hot'); });
+    drop.addEventListener('dragleave', function (e) { if (!drop.contains(e.relatedTarget)) drop.classList.remove('hot'); });
+    drop.addEventListener('drop', function (e) {
+      e.preventDefault(); drop.classList.remove('hot');
+      var d = ''; try { d = e.dataTransfer.getData('text/plain') || ''; } catch (x) { }
+      var mm = /^rt:(\d+)$/.exec(d); if (!mm || !boardData) return;
+      var id = Number(mm[1]), found = null;
+      QUESTIONS.forEach(function (q) { boardData[q.k].forEach(function (it) { if (it.id === id) found = it; }); });
+      if (found && !found.u) takeSticker(found);
+    });
+    var panel = h('div', { class: 'scene-panel' }, [h('h2', { text: t('pPoolTitle') }), h('p', { class: 'hint', text: t('pPoolHint') }), drop, h('div', { id: 'pPool', class: 'pool' })]);
+    var all = h('div', { class: 'scene-panel' }, [h('h2', { text: t('pAllActs') }), h('div', { id: 'pAll', class: 'notes' })]);
+    sec.insertBefore(panel, $('mineList').parentNode);
+    sec.appendChild(all);
+    boardSig = ''; pollBoard();
+  }
+  function pollBoard() {
+    clearTimeout(boardTimer);
+    if (phase !== 'actions') return;
+    RT.net.board(dev).then(function (j) {
+      if (j && Array.isArray(j.items)) {
+        var sig = JSON.stringify(j.items);
+        if (sig !== boardSig) { boardSig = sig; boardData = RT.group(j.items); renderPool(); }
+      }
+    }).catch(function () { }).then(function () { boardTimer = setTimeout(pollBoard, 3000); });
+  }
+  function renderPool() {
+    var pool = $('pPool'), all = $('pAll'); if (!pool || !all || !boardData) return;
+    pool.textContent = '';
+    QUESTIONS.forEach(function (q) {
+      var ul = h('ul', { class: 'notes' }), list = boardData[q.k];
+      if (!list.length) ul.appendChild(h('li', { class: 'muted', text: t('pPoolEmpty') }));
+      list.forEach(function (it) {
+        var kids = [h('span', { class: 'note-t', text: it.t })];
+        if (it.u) kids.push(h('span', { class: 'usedtag', text: '✓ ' + t('usedMark') }));
+        else kids.push(h('button', { class: 'mini take', type: 'button', 'aria-label': t('promoteAria', { t: it.t }), onclick: function () { takeSticker(it); }, text: t('promoteBtn') }));
+        var li = h('li', { class: 'note ' + q.cls + (it.u ? '' : ' draggable') }, kids);
+        if (!it.u) {
+          li.setAttribute('draggable', 'true');
+          li.addEventListener('dragstart', function (e) { try { e.dataTransfer.setData('text/plain', 'rt:' + it.id); e.dataTransfer.effectAllowed = 'copy'; } catch (x) { } li.classList.add('dragging'); });
+          li.addEventListener('dragend', function () { li.classList.remove('dragging'); });
+        }
+        ul.appendChild(li);
+      });
+      pool.appendChild(h('section', { class: 'qcol ' + q.cls }, [h('h3', { text: q.text }), ul]));
+    });
+    all.textContent = '';
+    if (!boardData.act.length) all.appendChild(h('div', { class: 'muted', text: t('noneYet') }));
+    boardData.act.forEach(function (it) {
+      var srcQ = it.s ? RT.qOf(it.s) : null;
+      var meta = [it.d ? t('printDue') + ': ' + it.d : '', it.o ? t('printOwner') + ': ' + it.o : ''].filter(Boolean).join(' · ');
+      all.appendChild(h('div', { class: 'actcard' }, [
+        srcQ ? h('div', { class: 'src', text: t('actFrom', { q: srcQ.text }) }) : null,
+        h('div', { class: 'note-t', text: it.t }),
+        h('div', { class: 'actmeta', text: meta || t('actNoneSet') })]));
+    });
+  }
+  function takeSticker(it) {
+    if (busy) return;
+    if (mine.act.length >= LIMITS.perAction) { say('pActionLimit', { n: LIMITS.perAction }, 'info'); return; }
+    if (!RT.net.configured()) { say('noServer', null, 'err'); return; }
+    busy = true;
+    RT.net.take(dev, it.id).then(function (r) {
+      busy = false;
+      if (r === 'ok') { say('pTaken', null, 'ok'); refreshMine(); boardSig = ''; pollBoard(); }
+      else if (r === 'limit') { say('pActionLimit', { n: LIMITS.perAction }, 'info'); refreshMine(); }
+      else if (r === 'used') { say('pTakeUsed', null, 'info'); boardSig = ''; pollBoard(); }
+      else if (r === 'closed') { RT.net.state().then(function (j) { applyPhase(j && j.phase); }); }
+      else say('pErr', null, 'err');
+    }).catch(function () { busy = false; say('pErr', null, 'err'); });
   }
 
   function renderClosed(m) {

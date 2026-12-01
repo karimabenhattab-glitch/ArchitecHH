@@ -429,6 +429,20 @@ header.top .icon-btn[aria-pressed="true"] { background: var(--hdr-on); color: va
 @media print { #print .cloud { font-size: 1rem; } }
 
 </style>
+<style id="addon2">
+.actcard { display: grid; gap: 8px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); border-left: 8px solid var(--accent); background: var(--surface); color: var(--text); }
+.actcard .src { font-size: .8rem; font-weight: 700; color: var(--text2); }
+.actcard .actmeta { font-size: .9rem; color: var(--text2); }
+.actgrid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.actgrid label { display: grid; gap: 2px; font-size: .8rem; font-weight: 700; color: var(--text2); }
+.actgrid .inp { min-height: 42px; font-size: 1rem; padding: 6px 10px; flex: none; width: 100%; }
+@media (max-width: 720px) { .actgrid { grid-template-columns: 1fr 1fr; } .actgrid .fa { grid-column: 1 / -1; } }
+.actsaved { font-size: .8rem; font-weight: 700; color: #1B6B3F; min-height: 1em; }
+.pool { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin-top: 10px; }
+.pool h3 { margin: 0 0 6px; font-size: 1rem; }
+.dropzone.big { min-height: 76px; text-align: center; display: grid; place-items: center; }
+.dropzone.big > .hint { margin: 0; }
+</style>
 </head>
 <body>
 <script>
@@ -522,6 +536,23 @@ var STR = {
   removeConfirm: ["Diesen Eintrag entfernen?"],
   removeAria: ["Eintrag entfernen: {t}"],
   stickersTitle: ["Sticker"],
+  actTextLbl: ["Maßnahme"],
+  actDueLbl: ["Bis wann"],
+  actOwnerLbl: ["Wer übernimmt"],
+  actDuePh: ["z. B. 15.01. oder KW 3"],
+  actOwnerPh: ["Name"],
+  actSaved: ["✓ gespeichert"],
+  actFrom: ["aus: {q}"],
+  actNoneSet: ["noch offen"],
+  printDue: ["bis"],
+  printOwner: ["wer"],
+  pPoolTitle: ["Sticker aus dem Rückblick"],
+  pPoolHint: ["Ziehe einen Sticker in das Feld darunter oder tippe auf „→ Maßnahme“, um ihn als eigene Maßnahme zu übernehmen."],
+  pDropHint: ["Sticker hierher ziehen, um ihn als Maßnahme zu übernehmen."],
+  pAllActs: ["Alle Maßnahmen der Gruppe"],
+  pTaken: ["Sticker als Maßnahme übernommen."],
+  pTakeUsed: ["Dieser Sticker wurde schon übernommen."],
+  pPoolEmpty: ["Noch keine Sticker da."],
   actionsTitle: ["Maßnahmen"],
   recapTitle: ["Rückblick auf die Sticker"],
   noneYet: ["Noch nichts da."],
@@ -587,6 +618,7 @@ var RT = (function () {
       var id = Number(x.id); var txt = clean(x.t, x.k === 'act' ? LIMITS.action : LIMITS.sticker);
       if (!isFinite(id) || !txt) return;
       var o = { id: id, k: x.k, t: txt, u: x.u === true };
+      if (x.k === 'act') { var sr = x.s; if (sr === 'q1' || sr === 'q2' || sr === 'q3') o.s = sr; var dd = clean(x.d, 40), ow = clean(x.o, 60); if (dd) o.d = dd; if (ow) o.o = ow; }
       var px = (x.x === null || x.x === undefined) ? NaN : Number(x.x), py = (x.y === null || x.y === undefined) ? NaN : Number(x.y);
       if (isFinite(px) && isFinite(py)) { o.x = Math.max(0, Math.min(100, px)); o.y = Math.max(0, Math.min(100, py)); }
       by[x.k].push(o);
@@ -690,7 +722,10 @@ var RT = (function () {
       phase: function (pin, p) { return rpc('rt_phase', { p_pin: pin, p_phase: p }); },
       reset: function (pin) { return rpc('rt_reset', { p_pin: pin }); },
       move: function (pin, id, x, y) { return rpc('rt_move', { p_pin: pin, p_id: id, p_x: x, p_y: y }); },
-      promote: function (pin, id) { return rpc('rt_promote', { p_pin: pin, p_id: id }); }
+      promote: function (pin, id) { return rpc('rt_promote', { p_pin: pin, p_id: id }); },
+      board: function (dev) { return rpc('rt_board', { p_device: dev }); },
+      take: function (dev, id) { return rpc('rt_take', { p_device: dev, p_id: id }); },
+      setAct: function (pin, id, text, due, owner) { return rpc('rt_update_act', { p_pin: pin, p_id: id, p_t: text, p_due: due, p_owner: owner }); }
     };
   })();
 
@@ -934,6 +969,40 @@ var RT = (function () {
     });
     return ul;
   }
+  /* Maßnahmen für die Moderation: Text, bis wann und wer sind direkt bearbeitbar (speichert beim Verlassen des Feldes) */
+  function actList(items, fresh) {
+    var wrap = h('div', { class: 'notes' });
+    if (!items.length) { wrap.appendChild(h('div', { class: 'muted', text: t('noneYet') })); return wrap; }
+    var owners = {}; items.forEach(function (x) { if (x.o) owners[x.o] = true; });
+    var dl = h('datalist', { id: 'ownerList' }); Object.keys(owners).forEach(function (n) { dl.appendChild(h('option', { value: n })); }); wrap.appendChild(dl);
+    items.forEach(function (it) {
+      var tIn = h('input', { class: 'inp', type: 'text', maxlength: String(LIMITS.action), value: it.t, 'aria-label': t('actTextLbl') });
+      var dIn = h('input', { class: 'inp', type: 'text', maxlength: '40', value: it.d || '', placeholder: t('actDuePh'), 'aria-label': t('actDueLbl') });
+      var oIn = h('input', { class: 'inp', type: 'text', maxlength: '60', value: it.o || '', placeholder: t('actOwnerPh'), list: 'ownerList', 'aria-label': t('actOwnerLbl') });
+      var saved = h('div', { class: 'actsaved', 'aria-live': 'polite' });
+      function save() {
+        var txt = RT.clean(tIn.value, LIMITS.action); if (!txt) { tIn.value = it.t; return; }
+        var dv = RT.clean(dIn.value, 40), ov = RT.clean(oIn.value, 60);
+        net.setAct(pin, it.id, txt, dv, ov).then(function (r) {
+          if (r === 'ok') { it.t = txt; it.d = dv; it.o = ov; saved.textContent = t('actSaved'); setTimeout(function () { saved.textContent = ''; }, 1500); poll(); }
+        }).catch(function () { });
+      }
+      [tIn, dIn, oIn].forEach(function (i) {
+        i.addEventListener('change', save);
+        i.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); i.blur(); } });
+      });
+      var srcQ = it.s ? RT.qOf(it.s) : null;
+      wrap.appendChild(h('div', { class: 'actcard' + (fresh && fresh[it.id] ? ' new' : '') }, [
+        srcQ ? h('div', { class: 'src', text: t('actFrom', { q: srcQ.text }) }) : null,
+        h('div', { class: 'actgrid' }, [
+          h('label', { class: 'fa' }, [h('span', { text: t('actTextLbl') }), tIn]),
+          h('label', {}, [h('span', { text: t('actDueLbl') }), dIn]),
+          h('label', {}, [h('span', { text: t('actOwnerLbl') }), oIn]),
+          h('button', { class: 'mini', type: 'button', 'aria-label': t('removeAria', { t: it.t }), onclick: function () { removeItem(it); }, text: '×' })]),
+        saved]));
+    });
+    return wrap;
+  }
   function qcols(fresh, promotable) {
     var wrap = h('div', { class: 'qcols' });
     QUESTIONS.forEach(function (q) {
@@ -956,7 +1025,9 @@ var RT = (function () {
     bd.update(S.by, fresh);
     var promo = (p !== 'stickers');
     var cols = $('qcolsHost'); cols.textContent = ''; cols.appendChild(qcols(fresh, promo));
-    var al = $('actList'); al.textContent = ''; al.appendChild(noteList(S.by.act, 'za', fresh, false));
+    var al = $('actList');
+    if (al.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') { S.deferred = true; }
+    else { al.textContent = ''; al.appendChild(actList(S.by.act, fresh)); S.deferred = false; }
     $('actCount').textContent = String(S.by.act.length);
     var rc = $('recapHost'); rc.textContent = ''; rc.appendChild(qcols({}, true));
     /* short light effect over the area where something new arrived */
@@ -1006,8 +1077,14 @@ var RT = (function () {
               onkeydown: function (e) { if (e.key === 'Enter') { e.preventDefault(); addAction(); } } }),
             h('button', { class: 'btn', type: 'button', onclick: addAction, text: t('addBtn') })])]),
         h('div', { id: 'dropzone', class: 'dropzone' }, [h('p', { class: 'hint', text: t('dropHint') }), h('div', { id: 'actList' })])]),
-      h('details', { id: 'recap', class: 'recap', hidden: true }, [h('summary', { text: t('recapTitle') }), h('div', { id: 'recapHost' })])
+      h('details', { id: 'recap', class: 'recap', open: true, hidden: true }, [h('summary', { text: t('recapTitle') }), h('div', { id: 'recapHost' })])
     ]));
+    $('actList').addEventListener('focusout', function () {
+      setTimeout(function () {
+        var al = $('actList');
+        if (S.deferred && !(al.contains(document.activeElement) && document.activeElement.tagName === 'INPUT')) { S.deferred = false; render({}); }
+      }, 60);
+    });
     var dz = $('dropzone');
     dz.addEventListener('dragover', function (e) { e.preventDefault(); try { e.dataTransfer.dropEffect = 'copy'; } catch (x) { } dz.classList.add('hot'); });
     dz.addEventListener('dragleave', function (e) { if (!dz.contains(e.relatedTarget)) dz.classList.remove('hot'); });
@@ -1030,7 +1107,7 @@ var RT = (function () {
       p.appendChild(ul);
     });
     p.appendChild(h('h2', { text: t('actionsTitle') + ' (' + S.by.act.length + ')' }));
-    var ua = h('ul'); S.by.act.forEach(function (it) { ua.appendChild(h('li', { text: it.t })); });
+    var ua = h('ul'); S.by.act.forEach(function (it) { ua.appendChild(h('li', { text: it.t + (it.d ? ' – ' + t('printDue') + ': ' + it.d : '') + (it.o ? ' – ' + t('printOwner') + ': ' + it.o : '') })); });
     p.appendChild(ua);
     p.appendChild(h('p', { class: 'disclaimer', text: t('printNote') }));
   }
