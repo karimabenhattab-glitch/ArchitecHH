@@ -22,3 +22,18 @@ table{width:100%;border-collapse:collapse}
 td,th{text-align:left;vertical-align:top;padding:10px 8px;border-bottom:1px solid #e3e7ef}
 .row-actions{display:flex;gap:8px;flex-wrap:wrap}
 pre{white-space:pre-wrap;background:#f4f6fb;padding:12px;border-radius:10px;max-height:320px;overflow:auto}
+
+/* Weihnachtliche Lichterkette */
+body{padding-top:64px}
+.lights{position:fixed;top:0;left:0;right:0;height:54px;margin:0;padding:0 8px;list-style:none;display:flex;justify-content:space-between;z-index:50;pointer-events:none;overflow:hidden;background:linear-gradient(#0b1530,rgba(11,21,48,0))}
+.lights::before{content:"";position:absolute;left:0;right:0;top:6px;height:2px;background:#0a0f1f}
+.lights li{position:relative;width:12px;height:24px;margin-top:8px;border-radius:50% 50% 50% 50%/40% 40% 60% 60%;background:var(--c);box-shadow:0 0 10px 2px var(--c);animation:glow 3.2s ease-in-out infinite;animation-delay:var(--d)}
+.lights li::before{content:"";position:absolute;left:3px;top:-6px;width:6px;height:7px;background:#0a0f1f;border-radius:2px 2px 0 0}
+.lights li:nth-child(4n+1){--c:#ff4b5c}
+.lights li:nth-child(4n+2){--c:#ffd166}
+.lights li:nth-child(4n+3){--c:#06d6a0}
+.lights li:nth-child(4n){--c:#4cc9f0}
+.lights li:nth-child(3n){--d:-.4s}.lights li:nth-child(3n+1){--d:-1.4s}.lights li:nth-child(3n+2){--d:-2.4s}
+@keyframes glow{0%,100%{opacity:.35;box-shadow:0 0 4px 1px var(--c)}50%{opacity:1;box-shadow:0 0 14px 4px var(--c)}}
+@media (prefers-reduced-motion:reduce){.lights li{animation:none;opacity:.9}}
+@media (max-width:480px){.lights li:nth-child(even){display:none}}

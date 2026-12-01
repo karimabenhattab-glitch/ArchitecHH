@@ -5,5 +5,5 @@ window.APP_CONFIG = {
   SUPABASE_URL: "https://xncbhgxajnvsbcxljjwb.supabase.co",
   SUPABASE_ANON_KEY: "sb_publishable_Sj8FK-XeTRdrfY1KUSSrsw_4AzAQGqw",
   // Öffentliche Adresse der Teilnehmerseite (für den QR-Code), z. B. GitHub Pages:
-  PUBLIC_URL: "https://DEIN-NAME.github.io/DEIN-REPO/"
+  PUBLIC_URL: "https://karimabenhattab-glitch.github.io/ArchitecHH/lied-spiel/"
 };
