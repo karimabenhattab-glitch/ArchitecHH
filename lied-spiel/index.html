@@ -1,0 +1,85 @@
+﻿<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArchitecHH – Unser Jahreslied</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<ul class="lights" aria-hidden="true"><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li></ul>
+<div class="wrap">
+  <h1>🎄 Unser ArchitecHH-Jahreslied</h1>
+  <p class="sub">Aus euren Sätzen entsteht am Ende ein gemeinsames Lied.</p>
+
+  <div class="card hint">
+    <strong>So geht's:</strong> Schreibe unten <strong>einen ganzen Satz</strong> als Antwort auf deine persönliche
+    Aufgabe – keine einzelnen Stichworte. Jede Person bekommt eine andere Aufgabe und sieht nur ihre eigene.
+    Bitte keine vertraulichen Informationen, Kundennamen oder personenbezogene Daten eintragen.
+  </div>
+
+  <div class="card" id="loading">Deine Aufgabe wird geladen …</div>
+
+  <div class="card" id="task" hidden>
+    <div class="label">Deine Aufgabe</div>
+    <div class="q" id="question"></div>
+    <label class="label" style="margin-top:18px;display:block" for="answer">Dein Satz</label>
+    <textarea id="answer" maxlength="500" placeholder="Schreibe hier einen ganzen Satz …"></textarea>
+    <span class="muted count"><span id="cnt">0</span>/500</span>
+    <label class="label" style="margin-top:14px;display:block" for="nick">Name oder Spitzname (optional)</label>
+    <input id="nick" maxlength="40" placeholder="Kann leer bleiben">
+    <button id="send">Absenden</button>
+    <div id="msg"></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const cfg = window.APP_CONFIG;
+const sb = supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+
+function show(msg, cls){ $('msg').innerHTML = `<div class="${cls}"></div>`; $('msg').firstChild.textContent = msg; }
+
+async function init(){
+  try{
+    let { data:{ session } } = await sb.auth.getSession();
+    if(!session){
+      const { error } = await sb.auth.signInAnonymously();
+      if(error) throw error;
+    }
+    const { data, error } = await sb.rpc('lied_claim_question');
+    if(error) throw error;
+    const row = data[0];
+    $('question').textContent = row.question_text;
+    $('answer').value = row.answer || '';
+    $('nick').value = row.nickname || '';
+    $('cnt').textContent = $('answer').value.length;
+    if(row.answer){ $('send').textContent = 'Änderung speichern'; show('✓ Dein Satz ist schon gespeichert. Du kannst ihn noch ändern.', 'ok'); }
+    $('loading').hidden = true; $('task').hidden = false;
+  }catch(e){
+    console.error(e);
+    $('loading').innerHTML = '<span class="err">Das hat leider nicht geklappt. Bitte Seite neu laden oder kurz Bescheid geben.</span>';
+  }
+}
+
+$('answer').addEventListener('input', () => $('cnt').textContent = $('answer').value.length);
+
+$('send').addEventListener('click', async () => {
+  const text = $('answer').value.trim();
+  if(text.length < 10 || text.split(/\s+/).length < 3){ show('Bitte schreibe einen ganzen Satz (mindestens 3 Wörter).', 'err'); return; }
+  $('send').disabled = true;
+  const { error } = await sb.rpc('lied_submit_answer', { p_answer: text, p_nickname: $('nick').value });
+  $('send').disabled = false;
+  if(error){ show('Senden hat nicht geklappt. Bitte nochmal versuchen.', 'err'); return; }
+  $('send').textContent = 'Änderung speichern';
+  show('✓ Danke! Dein Satz ist angekommen. Du kannst ihn bis zum Ende noch ändern.', 'ok');
+});
+
+init();
+</script>
+</body>
+</html>
+
+
