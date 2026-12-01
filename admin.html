@@ -1,0 +1,103 @@
+﻿<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Moderation – ArchitecHH Jahreslied</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap" style="max-width:960px">
+  <h1>Moderationsansicht</h1>
+
+  <div class="card" id="login">
+    <div class="label">Moderations-Login</div>
+    <input id="email" type="email" placeholder="E-Mail" autocomplete="username">
+    <input id="pw" type="password" placeholder="Passwort" autocomplete="current-password">
+    <button id="go">Anmelden</button>
+    <div id="lerr" class="err"></div>
+    <p class="muted">Hinweis: Wer sich hier anmeldet, ersetzt im selben Browser die Teilnehmer-Sitzung. Zum Testen ein privates Fenster nutzen.</p>
+  </div>
+
+  <div id="main" hidden>
+    <div class="card">
+      <div class="row-actions">
+        <button id="refresh" class="secondary">Aktualisieren</button>
+        <button id="copyAll">Alle Sätze kopieren</button>
+        <button id="copyFull" class="secondary">Mit Aufgaben kopieren</button>
+        <button id="dl" class="secondary">Als .txt laden</button>
+        <button id="out" class="secondary">Abmelden</button>
+      </div>
+      <p class="muted" id="stats"></p>
+      <div class="label">Vorschau (Format für die KI)</div>
+      <pre id="preview"></pre>
+    </div>
+    <div class="card">
+      <table>
+        <thead><tr><th>#</th><th>Aufgabe</th><th>Satz</th><th>Name</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const sb = supabase.createClient(window.APP_CONFIG.SUPABASE_URL, window.APP_CONFIG.SUPABASE_ANON_KEY);
+let rows = [], timer;
+
+async function load(){
+  const { data, error } = await sb.from('lied_assignments')
+    .select('user_id, answer, nickname, answered_at, lied_questions(id, text)')
+    .not('answer', 'is', null).order('answered_at');
+  if(error){ alert('Kein Zugriff: ' + error.message); return; }
+  rows = data;
+  const tb = $('rows'); tb.innerHTML = '';
+  rows.forEach((r,i) => {
+    const tr = document.createElement('tr');
+    [i+1, r.lied_questions.text, r.answer, r.nickname || '–'].forEach(v => {
+      const td = document.createElement('td'); td.textContent = v; tr.appendChild(td);
+    });
+    tb.appendChild(tr);
+  });
+  const { count } = await sb.from('lied_assignments').select('*', { count:'exact', head:true });
+  $('stats').textContent = `${rows.length} Sätze eingegangen, ${count ?? '?'} Personen haben eine Aufgabe erhalten.`;
+  $('preview').textContent = plain();
+}
+const plain = () => rows.map(r => r.answer).join('\n');
+const full  = () => rows.map(r => `Aufgabe: ${r.lied_questions.text}\nSatz: ${r.answer}`).join('\n\n');
+
+async function copy(t, btn){ await navigator.clipboard.writeText(t); const o = btn.textContent; btn.textContent='Kopiert ✓'; setTimeout(()=>btn.textContent=o,1500); }
+$('copyAll').onclick = e => copy(plain(), e.target);
+$('copyFull').onclick = e => copy(full(), e.target);
+$('refresh').onclick = load;
+$('dl').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([full()], {type:'text/plain;charset=utf-8'}));
+  a.download = 'architechh-saetze.txt'; a.click();
+};
+$('out').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+
+async function enter(){
+  const { data, error } = await sb.rpc('lied_is_admin');
+  if(error || !data){ $('lerr').textContent = 'Dieser Account hat keine Moderationsrechte.'; return; }
+  $('login').hidden = true; $('main').hidden = false;
+  await load(); timer = setInterval(load, 10000);
+}
+$('go').onclick = async () => {
+  $('lerr').textContent = '';
+  const { error } = await sb.auth.signInWithPassword({ email: $('email').value, password: $('pw').value });
+  if(error){ $('lerr').textContent = 'Anmeldung fehlgeschlagen.'; return; }
+  enter();
+};
+(async () => {
+  const { data:{ session } } = await sb.auth.getSession();
+  if(session && !session.user.is_anonymous) enter();
+})();
+</script>
+</body>
+</html>
+

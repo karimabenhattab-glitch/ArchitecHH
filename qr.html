@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>QR-Code – ArchitecHH Jahreslied</title>
+<link rel="stylesheet" href="style.css">
+<style>#qr{display:flex;justify-content:center;padding:16px;background:#fff}#qr img,#qr canvas{max-width:100%}.link{word-break:break-all;font-size:1.1rem;text-align:center}</style>
+</head>
+<body>
+<div class="wrap" style="text-align:center">
+  <h1>🎄 Mitmachen!</h1>
+  <p class="sub">QR-Code scannen oder Link öffnen und einen ganzen Satz schreiben.</p>
+  <div class="card"><div id="qr"></div><p class="link"><a id="lnk" href="#"></a></p></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="config.js"></script>
+<script>
+const url = new URLSearchParams(location.search).get('url') || window.APP_CONFIG.PUBLIC_URL;
+new QRCode(document.getElementById('qr'), { text: url, width: 320, height: 320, correctLevel: QRCode.CorrectLevel.M });
+const a = document.getElementById('lnk'); a.href = url; a.textContent = url;
+</script>
+</body>
+</html>
