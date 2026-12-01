@@ -443,6 +443,30 @@ header.top .icon-btn[aria-pressed="true"] { background: var(--hdr-on); color: va
 .dropzone.big { min-height: 76px; text-align: center; display: grid; place-items: center; }
 .dropzone.big > .hint { margin: 0; }
 </style>
+<style id="addon3">
+.acttable { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.acttable th { text-align: left; padding: 8px 10px; font-size: .85rem; background: var(--surface2); color: var(--text2); }
+.acttable td { padding: 6px 8px; border-top: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+.acttable td.nr { width: 2.4em; text-align: center; color: var(--text2); font-weight: 700; }
+.acttable td:nth-child(3), .acttable td:nth-child(4) { width: 20%; }
+.acttable td.act { width: 3.4em; white-space: nowrap; }
+.acttable .inp { min-height: 40px; width: 100%; flex: none; font-size: 1rem; padding: 4px 8px; border-width: 1px; }
+.acttable .src { font-size: .75rem; font-weight: 700; color: var(--text2); margin-top: 2px; }
+.acttable tr.rowhot td { background: var(--accent-soft); }
+.acttable td.ro { min-height: 40px; padding: 10px 10px; }
+.acttable td.ro.empty { color: var(--text2); }
+.actwork { display: grid; grid-template-columns: minmax(0, 3fr) minmax(290px, 2fr); gap: 16px; align-items: start; }
+.actside { position: sticky; top: 8px; max-height: calc(100vh - 24px); overflow: auto; margin-top: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }
+.actside h2 { margin: 0 0 10px; font-size: 1.15rem; }
+.actside .qcols { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.pwork { display: grid; grid-template-columns: minmax(0, 3fr) minmax(270px, 2fr); gap: 16px; align-items: start; margin-bottom: 14px; }
+.pwork .pool { grid-template-columns: minmax(0, 1fr); margin-top: 6px; }
+@media (max-width: 1000px) { .actwork, .pwork { grid-template-columns: minmax(0, 1fr); } .actside { position: static; max-height: none; } }
+body.full #actWork { flex: 1 1 auto; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+body.full #actWork > * { min-height: 0; max-height: 100%; overflow: auto; }
+body.full #recap:not([hidden]) { display: block; }
+body.full .actside { position: static; }
+</style>
 </head>
 <body>
 <script>
@@ -525,7 +549,7 @@ var STR = {
   stickerAria: ["Sticker: {t}. Mit den Pfeiltasten verschieben."],
   promoteBtn: ["→ Maßnahme"],
   promoteAria: ["Als Maßnahme übernehmen: {t}"],
-  dropHint: ["Sticker hierher ziehen, um sie als Maßnahme zu übernehmen."],
+  dropHintOld: ["Sticker hierher ziehen, um sie als Maßnahme zu übernehmen."],
   usedMark: ["übernommen"],
   phaseHintClosed: ["Die Eingabe ist geschlossen."],
   joinTitle: ["Link für die Teilnehmenden"],
@@ -536,6 +560,10 @@ var STR = {
   removeConfirm: ["Diesen Eintrag entfernen?"],
   removeAria: ["Eintrag entfernen: {t}"],
   stickersTitle: ["Sticker"],
+  actRowPh: ["Maßnahme eintippen oder Sticker hierher ziehen"],
+  actTableHint: ["Sticker aus der Liste in die Tabelle ziehen. Du kannst auch direkt in eine Zeile tippen."],
+  pTableHint: ["Ziehe einen Sticker in die Tabelle oder tippe auf „→ Maßnahme“."],
+  dropHint: ["Sticker aus der Liste rechts in die Tabelle ziehen. Leere Zeilen kannst du auch direkt beschriften."],
   actTextLbl: ["Maßnahme"],
   actDueLbl: ["Bis wann"],
   actOwnerLbl: ["Wer übernimmt"],
@@ -725,7 +753,8 @@ var RT = (function () {
       promote: function (pin, id) { return rpc('rt_promote', { p_pin: pin, p_id: id }); },
       board: function (dev) { return rpc('rt_board', { p_device: dev }); },
       take: function (dev, id) { return rpc('rt_take', { p_device: dev, p_id: id }); },
-      setAct: function (pin, id, text, due, owner) { return rpc('rt_update_act', { p_pin: pin, p_id: id, p_t: text, p_due: due, p_owner: owner }); }
+      setAct: function (pin, id, text, due, owner) { return rpc('rt_update_act', { p_pin: pin, p_id: id, p_t: text, p_due: due, p_owner: owner }); },
+      addAct: function (pin, text, due, owner) { return rpc('rt_add_act', { p_pin: pin, p_t: text, p_due: due, p_owner: owner }); }
     };
   })();
 
@@ -962,8 +991,8 @@ var RT = (function () {
       var li = h('li', { class: 'note ' + cls + (fresh && fresh[it.id] ? ' new' : '') + (promotable && !it.u ? ' draggable' : '') }, kids);
       if (promotable && !it.u) {
         li.setAttribute('draggable', 'true');
-        li.addEventListener('dragstart', function (e) { try { e.dataTransfer.setData('text/plain', 'rt:' + it.id); e.dataTransfer.effectAllowed = 'copy'; } catch (x) { } li.classList.add('dragging'); });
-        li.addEventListener('dragend', function () { li.classList.remove('dragging'); });
+        li.addEventListener('dragstart', function (e) { try { e.dataTransfer.setData('text/plain', 'rt:' + it.id); e.dataTransfer.effectAllowed = 'copy'; } catch (x) { } li.classList.add('dragging'); S.dragActive = true; });
+        li.addEventListener('dragend', function () { li.classList.remove('dragging'); S.dragActive = false; if (S.pendingRender) { S.pendingRender = false; render({}); } });
       }
       ul.appendChild(li);
     });
@@ -1003,6 +1032,46 @@ var RT = (function () {
     });
     return wrap;
   }
+  /* Vorgefertigte Tabelle: Maßnahme | Bis wann | Wer. Sticker lassen sich auf jede Zeile ziehen, leere Zeilen kann man direkt beschriften. */
+  var MINROWS = 8;
+  function actTable(items, fresh) {
+    var wrap = h('div', { class: 'acttablewrap' });
+    var owners = {}; items.forEach(function (x) { if (x.o) owners[x.o] = true; });
+    var dl = h('datalist', { id: 'ownerList' }); Object.keys(owners).forEach(function (n) { dl.appendChild(h('option', { value: n })); }); wrap.appendChild(dl);
+    var tb = h('tbody'), rows = Math.max(MINROWS, items.length + 1);
+    for (var i = 0; i < rows; i++) tb.appendChild(actRow(items[i] || null, i, fresh));
+    wrap.appendChild(h('table', { class: 'acttable' }, [
+      h('thead', {}, [h('tr', {}, [h('th', { text: '#' }), h('th', { text: t('actTextLbl') }), h('th', { text: t('actDueLbl') }), h('th', { text: t('actOwnerLbl') }), h('th', {})])]), tb]));
+    return wrap;
+  }
+  function actRow(it, i, fresh) {
+    var tIn = h('input', { class: 'inp', type: 'text', maxlength: String(LIMITS.action), value: it ? it.t : '', placeholder: it ? '' : t('actRowPh'), 'aria-label': t('actTextLbl') });
+    var dIn = h('input', { class: 'inp', type: 'text', maxlength: '40', value: it && it.d ? it.d : '', placeholder: t('actDuePh'), 'aria-label': t('actDueLbl') });
+    var oIn = h('input', { class: 'inp', type: 'text', maxlength: '60', value: it && it.o ? it.o : '', placeholder: t('actOwnerPh'), list: 'ownerList', 'aria-label': t('actOwnerLbl') });
+    var saved = h('span', { class: 'actsaved', 'aria-live': 'polite' });
+    function save() {
+      var txt = RT.clean(tIn.value, LIMITS.action), dv = RT.clean(dIn.value, 40), ov = RT.clean(oIn.value, 60);
+      if (!it) { if (!txt) return; net.addAct(pin, txt, dv, ov).then(function (r) { if (r === 'ok') poll(); }).catch(function () { }); return; }
+      if (!txt) { tIn.value = it.t; return; }
+      net.setAct(pin, it.id, txt, dv, ov).then(function (r) {
+        if (r === 'ok') { it.t = txt; it.d = dv; it.o = ov; saved.textContent = t('actSaved'); setTimeout(function () { saved.textContent = ''; }, 1500); poll(); }
+      }).catch(function () { });
+    }
+    [tIn, dIn, oIn].forEach(function (inp) {
+      inp.addEventListener('change', save);
+      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });
+    });
+    var srcQ = it && it.s ? RT.qOf(it.s) : null;
+    var tr = h('tr', { class: (it ? '' : 'empty') + (it && fresh && fresh[it.id] ? ' new' : '') }, [
+      h('td', { class: 'nr', text: String(i + 1) }),
+      h('td', {}, [tIn, srcQ ? h('div', { class: 'src', text: t('actFrom', { q: srcQ.text }) }) : null]),
+      h('td', {}, [dIn]), h('td', {}, [oIn]),
+      h('td', { class: 'act' }, [it ? h('button', { class: 'mini', type: 'button', 'aria-label': t('removeAria', { t: it.t }), onclick: function () { removeItem(it); }, text: '×' }) : null, saved])]);
+    tr.addEventListener('dragover', function (e) { e.preventDefault(); try { e.dataTransfer.dropEffect = 'copy'; } catch (x) { } tr.classList.add('rowhot'); });
+    tr.addEventListener('dragleave', function () { tr.classList.remove('rowhot'); });
+    tr.addEventListener('drop', function () { tr.classList.remove('rowhot'); });
+    return tr;
+  }
   function qcols(fresh, promotable) {
     var wrap = h('div', { class: 'qcols' });
     QUESTIONS.forEach(function (q) {
@@ -1014,6 +1083,7 @@ var RT = (function () {
   }
   function render(fresh) {
     if (!$('stickerArea')) return;
+    if (S.dragActive) { S.pendingRender = true; return; }
     var p = S.phase;
     [['phase-stickers', 'stickers'], ['phase-actions', 'actions'], ['phase-closed', 'closed']].forEach(function (x) {
       $(x[0]).setAttribute('aria-pressed', p === x[1] ? 'true' : 'false');
@@ -1027,7 +1097,7 @@ var RT = (function () {
     var cols = $('qcolsHost'); cols.textContent = ''; cols.appendChild(qcols(fresh, promo));
     var al = $('actList');
     if (al.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') { S.deferred = true; }
-    else { al.textContent = ''; al.appendChild(actList(S.by.act, fresh)); S.deferred = false; }
+    else { al.textContent = ''; al.appendChild(actTable(S.by.act, fresh)); S.deferred = false; }
     $('actCount').textContent = String(S.by.act.length);
     var rc = $('recapHost'); rc.textContent = ''; rc.appendChild(qcols({}, true));
     /* short light effect over the area where something new arrived */
@@ -1068,7 +1138,7 @@ var RT = (function () {
       h('p', { id: 'phaseHint', class: 'lead tight' }),
       joinUrl ? h('div', { class: 'card joinbar' }, [h('div', { class: 'qlabel', text: t('joinTitle') }), h('div', { class: 'joinurl', text: joinUrl })]) : null,
       h('div', { id: 'stickerArea' }, [bd.el, h('div', { id: 'qcolsHost' })]),
-      h('div', { id: 'actionArea', class: 'scene', hidden: true }, [
+      h('div', { id: 'actWork', class: 'actwork' }, [h('div', { id: 'actionArea', class: 'scene actmain', hidden: true }, [
         h('div', { class: 'scene-panel' }, [
           h('h2', {}, [h('span', { text: t('actionsTitle') }), h('span', { class: 'cnt', id: 'actCount', text: '0' })]),
           h('div', { class: 'addrow addown' }, [
@@ -1077,7 +1147,7 @@ var RT = (function () {
               onkeydown: function (e) { if (e.key === 'Enter') { e.preventDefault(); addAction(); } } }),
             h('button', { class: 'btn', type: 'button', onclick: addAction, text: t('addBtn') })])]),
         h('div', { id: 'dropzone', class: 'dropzone' }, [h('p', { class: 'hint', text: t('dropHint') }), h('div', { id: 'actList' })])]),
-      h('details', { id: 'recap', class: 'recap', open: true, hidden: true }, [h('summary', { text: t('recapTitle') }), h('div', { id: 'recapHost' })])
+      h('aside', { id: 'recap', class: 'recap actside', hidden: true }, [h('h2', { text: t('recapTitle') }), h('div', { id: 'recapHost' })])])
     ]));
     $('actList').addEventListener('focusout', function () {
       setTimeout(function () {

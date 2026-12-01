@@ -443,6 +443,30 @@ header.top .icon-btn[aria-pressed="true"] { background: var(--hdr-on); color: va
 .dropzone.big { min-height: 76px; text-align: center; display: grid; place-items: center; }
 .dropzone.big > .hint { margin: 0; }
 </style>
+<style id="addon3">
+.acttable { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.acttable th { text-align: left; padding: 8px 10px; font-size: .85rem; background: var(--surface2); color: var(--text2); }
+.acttable td { padding: 6px 8px; border-top: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+.acttable td.nr { width: 2.4em; text-align: center; color: var(--text2); font-weight: 700; }
+.acttable td:nth-child(3), .acttable td:nth-child(4) { width: 20%; }
+.acttable td.act { width: 3.4em; white-space: nowrap; }
+.acttable .inp { min-height: 40px; width: 100%; flex: none; font-size: 1rem; padding: 4px 8px; border-width: 1px; }
+.acttable .src { font-size: .75rem; font-weight: 700; color: var(--text2); margin-top: 2px; }
+.acttable tr.rowhot td { background: var(--accent-soft); }
+.acttable td.ro { min-height: 40px; padding: 10px 10px; }
+.acttable td.ro.empty { color: var(--text2); }
+.actwork { display: grid; grid-template-columns: minmax(0, 3fr) minmax(290px, 2fr); gap: 16px; align-items: start; }
+.actside { position: sticky; top: 8px; max-height: calc(100vh - 24px); overflow: auto; margin-top: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }
+.actside h2 { margin: 0 0 10px; font-size: 1.15rem; }
+.actside .qcols { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.pwork { display: grid; grid-template-columns: minmax(0, 3fr) minmax(270px, 2fr); gap: 16px; align-items: start; margin-bottom: 14px; }
+.pwork .pool { grid-template-columns: minmax(0, 1fr); margin-top: 6px; }
+@media (max-width: 1000px) { .actwork, .pwork { grid-template-columns: minmax(0, 1fr); } .actside { position: static; max-height: none; } }
+body.full #actWork { flex: 1 1 auto; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+body.full #actWork > * { min-height: 0; max-height: 100%; overflow: auto; }
+body.full #recap:not([hidden]) { display: block; }
+body.full .actside { position: static; }
+</style>
 </head>
 <body>
 <script>
@@ -536,6 +560,9 @@ var STR = {
   removeConfirm: ["Diesen Eintrag entfernen?"],
   removeAria: ["Eintrag entfernen: {t}"],
   stickersTitle: ["Sticker"],
+  actRowPh: ["Maßnahme eintippen oder Sticker hierher ziehen"],
+  actTableHint: ["Sticker aus der Liste in die Tabelle ziehen. Du kannst auch direkt in eine Zeile tippen."],
+  pTableHint: ["Ziehe einen Sticker in die Tabelle oder tippe auf „→ Maßnahme“."],
   actTextLbl: ["Maßnahme"],
   actDueLbl: ["Bis wann"],
   actOwnerLbl: ["Wer übernimmt"],
@@ -725,7 +752,8 @@ var RT = (function () {
       promote: function (pin, id) { return rpc('rt_promote', { p_pin: pin, p_id: id }); },
       board: function (dev) { return rpc('rt_board', { p_device: dev }); },
       take: function (dev, id) { return rpc('rt_take', { p_device: dev, p_id: id }); },
-      setAct: function (pin, id, text, due, owner) { return rpc('rt_update_act', { p_pin: pin, p_id: id, p_t: text, p_due: due, p_owner: owner }); }
+      setAct: function (pin, id, text, due, owner) { return rpc('rt_update_act', { p_pin: pin, p_id: id, p_t: text, p_due: due, p_owner: owner }); },
+      addAct: function (pin, text, due, owner) { return rpc('rt_add_act', { p_pin: pin, p_t: text, p_due: due, p_owner: owner }); }
     };
   })();
 
@@ -949,11 +977,11 @@ var RT = (function () {
     ]));
   }
 
-  /* ---------- Sticker aus dem Rückblick übernehmen (Drag and Drop oder Button) ---------- */
-  var boardTimer = null, boardData = null, boardSig = '';
+  /* ---------- Tabelle live + Sticker aus dem Rückblick übernehmen (Drag and Drop oder Button) ---------- */
+  var boardTimer = null, boardData = null, boardSig = '', dragActive = false, MINROWS = 8;
   function buildPool() {
     var sec = main().querySelector('section'); if (!sec || !$('mineList')) return;
-    var drop = h('div', { id: 'pDrop', class: 'dropzone big' }, [h('p', { class: 'hint', text: t('pDropHint') })]);
+    var drop = h('div', { id: 'pDrop', class: 'dropzone' }, [h('p', { class: 'hint', text: t('pTableHint') }), h('div', { id: 'pAll' })]);
     drop.addEventListener('dragover', function (e) { e.preventDefault(); try { e.dataTransfer.dropEffect = 'copy'; } catch (x) { } drop.classList.add('hot'); });
     drop.addEventListener('dragleave', function (e) { if (!drop.contains(e.relatedTarget)) drop.classList.remove('hot'); });
     drop.addEventListener('drop', function (e) {
@@ -964,24 +992,40 @@ var RT = (function () {
       QUESTIONS.forEach(function (q) { boardData[q.k].forEach(function (it) { if (it.id === id) found = it; }); });
       if (found && !found.u) takeSticker(found);
     });
-    var panel = h('div', { class: 'scene-panel' }, [h('h2', { text: t('pPoolTitle') }), h('p', { class: 'hint', text: t('pPoolHint') }), drop, h('div', { id: 'pPool', class: 'pool' })]);
-    var all = h('div', { class: 'scene-panel' }, [h('h2', { text: t('pAllActs') }), h('div', { id: 'pAll', class: 'notes' })]);
-    sec.insertBefore(panel, $('mineList').parentNode);
-    sec.appendChild(all);
+    var left = h('div', { class: 'scene-panel' }, [h('h2', { text: t('pAllActs') }), drop]);
+    var right = h('div', { class: 'scene-panel' }, [h('h2', { text: t('pPoolTitle') }), h('p', { class: 'hint', text: t('pPoolHint') }), h('div', { id: 'pPool', class: 'pool' })]);
+    var work = h('div', { class: 'pwork' }, [left, right]);
+    var anchor = sec.children[1];
+    if (anchor) sec.insertBefore(work, anchor); else sec.appendChild(work);
     boardSig = ''; pollBoard();
   }
   function pollBoard() {
     clearTimeout(boardTimer);
     if (phase !== 'actions') return;
     RT.net.board(dev).then(function (j) {
-      if (j && Array.isArray(j.items)) {
+      if (j && Array.isArray(j.items) && !dragActive) {
         var sig = JSON.stringify(j.items);
-        if (sig !== boardSig) { boardSig = sig; boardData = RT.group(j.items); renderPool(); }
+        if (sig !== boardSig) { boardSig = sig; boardData = RT.group(j.items); renderPool(); renderTable(); }
       }
-    }).catch(function () { }).then(function () { boardTimer = setTimeout(pollBoard, 3000); });
+    }).catch(function () { }).then(function () { boardTimer = setTimeout(pollBoard, 2000); });
+  }
+  function renderTable() {
+    var box = $('pAll'); if (!box || !boardData) return;
+    box.textContent = '';
+    var tb = h('tbody'), list = boardData.act, rows = Math.max(MINROWS, list.length);
+    for (var i = 0; i < rows; i++) {
+      var it = list[i] || null, srcQ = it && it.s ? RT.qOf(it.s) : null;
+      tb.appendChild(h('tr', {}, [
+        h('td', { class: 'nr', text: String(i + 1) }),
+        h('td', { class: 'ro' + (it ? '' : ' empty') }, it ? [h('span', { text: it.t }), srcQ ? h('div', { class: 'src', text: t('actFrom', { q: srcQ.text }) }) : null] : [h('span', { text: '' })]),
+        h('td', { class: 'ro' + (it && it.d ? '' : ' empty'), text: it && it.d ? it.d : '' }),
+        h('td', { class: 'ro' + (it && it.o ? '' : ' empty'), text: it && it.o ? it.o : '' })]));
+    }
+    box.appendChild(h('table', { class: 'acttable' }, [
+      h('thead', {}, [h('tr', {}, [h('th', { text: '#' }), h('th', { text: t('actTextLbl') }), h('th', { text: t('actDueLbl') }), h('th', { text: t('actOwnerLbl') })])]), tb]));
   }
   function renderPool() {
-    var pool = $('pPool'), all = $('pAll'); if (!pool || !all || !boardData) return;
+    var pool = $('pPool'); if (!pool || !boardData) return;
     pool.textContent = '';
     QUESTIONS.forEach(function (q) {
       var ul = h('ul', { class: 'notes' }), list = boardData[q.k];
@@ -993,22 +1037,12 @@ var RT = (function () {
         var li = h('li', { class: 'note ' + q.cls + (it.u ? '' : ' draggable') }, kids);
         if (!it.u) {
           li.setAttribute('draggable', 'true');
-          li.addEventListener('dragstart', function (e) { try { e.dataTransfer.setData('text/plain', 'rt:' + it.id); e.dataTransfer.effectAllowed = 'copy'; } catch (x) { } li.classList.add('dragging'); });
-          li.addEventListener('dragend', function () { li.classList.remove('dragging'); });
+          li.addEventListener('dragstart', function (e) { try { e.dataTransfer.setData('text/plain', 'rt:' + it.id); e.dataTransfer.effectAllowed = 'copy'; } catch (x) { } li.classList.add('dragging'); dragActive = true; });
+          li.addEventListener('dragend', function () { li.classList.remove('dragging'); dragActive = false; boardSig = ''; });
         }
         ul.appendChild(li);
       });
       pool.appendChild(h('section', { class: 'qcol ' + q.cls }, [h('h3', { text: q.text }), ul]));
-    });
-    all.textContent = '';
-    if (!boardData.act.length) all.appendChild(h('div', { class: 'muted', text: t('noneYet') }));
-    boardData.act.forEach(function (it) {
-      var srcQ = it.s ? RT.qOf(it.s) : null;
-      var meta = [it.d ? t('printDue') + ': ' + it.d : '', it.o ? t('printOwner') + ': ' + it.o : ''].filter(Boolean).join(' · ');
-      all.appendChild(h('div', { class: 'actcard' }, [
-        srcQ ? h('div', { class: 'src', text: t('actFrom', { q: srcQ.text }) }) : null,
-        h('div', { class: 'note-t', text: it.t }),
-        h('div', { class: 'actmeta', text: meta || t('actNoneSet') })]));
     });
   }
   function takeSticker(it) {
@@ -1025,7 +1059,6 @@ var RT = (function () {
       else say('pErr', null, 'err');
     }).catch(function () { busy = false; say('pErr', null, 'err'); });
   }
-
   function renderClosed(m) {
     m.appendChild(h('section', { class: 'screen ready' }, [
       h('h1', { id: 'pTitle', tabindex: '-1', text: t('pClosedTitle') }),
