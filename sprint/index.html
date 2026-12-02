@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArchitecHH – Sprint-Prioritäten</title>
+<style>
+:root{--bg:#14213d;--card:#fff;--ink:#1d2433;--muted:#5b6578;--accent:#c8102e;--gold:#f2b705;--ok:#1b7f4b;--line:#d5dbe7}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;padding:0 16px 24px}
+.lights{position:relative;display:flex;justify-content:space-between;align-items:flex-start;height:56px;margin:0 -16px 8px;padding:0 12px;list-style:none;overflow:hidden}
+.lights::before{content:"";position:absolute;left:0;right:0;top:4px;height:3px;background:#05070f;border-radius:0 0 50% 50%/0 0 100% 100%}
+.lights li{position:relative;display:block;flex:0 0 14px;width:14px;height:26px;margin-top:10px;border-radius:50% 50% 50% 50%/35% 35% 65% 65%;background:#ffd166;box-shadow:0 0 12px 3px #ffd166;animation:glow 3.2s ease-in-out infinite}
+.lights li::before{content:"";position:absolute;left:3px;top:-7px;width:8px;height:8px;background:#05070f;border-radius:2px 2px 0 0}
+.lights li:nth-child(4n+1){background:#ff4b5c;box-shadow:0 0 12px 3px #ff4b5c}
+.lights li:nth-child(4n+3){background:#06d6a0;box-shadow:0 0 12px 3px #06d6a0}
+.lights li:nth-child(4n){background:#4cc9f0;box-shadow:0 0 12px 3px #4cc9f0}
+.lights li:nth-child(3n){animation-delay:-.4s}.lights li:nth-child(3n+1){animation-delay:-1.4s}.lights li:nth-child(3n+2){animation-delay:-2.4s}
+@keyframes glow{0%,100%{opacity:.4}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.lights li{animation:none;opacity:.9}}
+@media (max-width:480px){.lights li:nth-child(even){display:none}}
+.wrap{max-width:1200px;margin:0 auto}
+h1{color:#fff;font-size:1.7rem;margin:6px 0 4px}
+.sub{color:#cfd6e6;margin:0 0 14px}
+.panel{background:var(--card);border-radius:14px;padding:16px 18px;margin-bottom:14px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.panel.hint{border-left:6px solid var(--gold)}
+.formgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:14px;align-items:start}
+@media (max-width:760px){.formgrid{grid-template-columns:1fr}}
+label{display:block;font-size:.8rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:4px}
+input,textarea{width:100%;font:inherit;font-size:1.05rem;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+textarea{min-height:96px;resize:vertical}
+input:focus,textarea:focus{outline:none;border-color:var(--accent)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+button{font:inherit;font-weight:700;background:var(--accent);color:#fff;border:0;border-radius:10px;padding:10px 18px;cursor:pointer}
+button.secondary{background:#e8ecf4;color:var(--ink)}
+button:disabled{opacity:.5;cursor:default}
+.cnt{margin-left:auto;font-size:.85rem;color:var(--muted)}
+.msg{min-height:1.3em;margin-top:8px;font-weight:600}
+.msg.ok{color:var(--ok)}.msg.err{color:var(--accent)}
+.boardwrap{overflow-x:auto;border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.board{position:relative;min-width:900px;background:#f5f8fc;background-image:radial-gradient(#d7dfec 1px,transparent 1px);background-size:22px 22px;border-radius:14px;touch-action:pan-y}
+.card{position:absolute;width:23%;min-width:200px;padding:12px 14px 12px;border-radius:6px;box-shadow:0 3px 10px rgba(20,33,61,.25);cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;transform:rotate(var(--r,0deg));transition:box-shadow .15s}
+.card.drag{cursor:grabbing;box-shadow:0 12px 28px rgba(20,33,61,.4);z-index:50;transform:rotate(0deg) scale(1.03)}
+.card.mine{outline:3px solid rgba(200,16,46,.55)}
+.card h3{margin:0 56px 6px 0;font-size:1rem;line-height:1.25;color:#14213d;overflow-wrap:anywhere}
+.card p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.98rem;line-height:1.35;color:#1d2433}
+.card .tools{position:absolute;top:6px;right:6px;display:flex;gap:4px}
+.card .tools button{width:28px;height:28px;padding:0;border-radius:50%;font-size:.9rem;background:rgba(255,255,255,.75);color:#14213d;border:1px solid rgba(20,33,61,.25)}
+.empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-weight:600;padding:20px;text-align:center}
+.foot{color:#9fb0d0;font-size:.85rem;margin-top:12px}
+.mod{margin-top:12px}
+.mod summary{cursor:pointer;color:#cfd6e6}
+</style>
+</head>
+<body>
+<ul class="lights" aria-hidden="true"><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li></ul>
+<div class="wrap">
+  <h1>🎯 Sprint-Prioritäten</h1>
+  <p class="sub">Jedes Handlungsfeld trägt hier seine Top 2 Prioritäten für den kommenden Sprint ein. Alle sehen das Ergebnis live.</p>
+
+  <div class="panel hint">
+    <strong>So geht's:</strong> Gib den Namen deines <strong>Handlungsfelds</strong> ein und schreibe darunter in <strong>einem Feld</strong> deine
+    <strong>zwei wichtigsten Prioritäten</strong> (z. B. „1. … 2. …“). Danach erscheint deine Karte auf dem Brett. Karten lassen sich per Maus oder Finger frei
+    verschieben. Bitte keine vertraulichen Informationen oder personenbezogenen Daten eintragen.
+  </div>
+
+  <div class="panel">
+    <div class="formgrid">
+      <div>
+        <label for="field">Handlungsfeld</label>
+        <input id="field" maxlength="60" list="hf" autocomplete="off" placeholder="z. B. Governance">
+        <datalist id="hf"><option value="Grundlagen"><option value="Governance"><option value="Steuerung"><option value="Beratung"><option value="Föderale Architektur"><option value="Komms &amp; Change"><option value="OpenDesk"><option value="IT-Strategie"><option value="Plattformstrategie &amp; EzE-Ökosystem"></datalist>
+      </div>
+      <div>
+        <label for="prio">Top 2 Prioritäten für den kommenden Sprint</label>
+        <textarea id="prio" maxlength="300" placeholder="1. …&#10;2. …"></textarea>
+        <div class="row">
+          <button id="send">Karte anlegen</button>
+          <button id="cancel" class="secondary" hidden>Abbrechen</button>
+          <span class="cnt"><span id="cnt">0</span>/300</span>
+        </div>
+      </div>
+    </div>
+    <div id="msg" class="msg" role="status" aria-live="polite"></div>
+  </div>
+
+  <div class="boardwrap"><div id="board" class="board" aria-label="Brett mit den Karten der Handlungsfelder"></div></div>
+  <div class="foot"><span id="status">Verbinde …</span> · Karten kannst du frei verschieben. Eigene Karten (rot umrandet) kannst du mit ✎ ändern oder mit × löschen.</div>
+
+  <details class="mod" id="mod">
+    <summary>Moderation</summary>
+    <div class="panel" style="margin-top:8px">
+      <div id="modLogin">
+        <label for="pin">PIN</label>
+        <input id="pin" type="password" autocomplete="off" style="max-width:260px">
+        <div class="row"><button id="pinGo">Anmelden</button></div>
+        <div id="pinMsg" class="msg err"></div>
+      </div>
+      <div id="modTools" hidden>
+        <div class="row" style="margin-top:0">
+          <button id="copyAll">Alle Karten als Text kopieren</button>
+          <button id="arrange" class="secondary">Karten in Raster anordnen</button>
+          <button id="resetAll" class="secondary">Alle Karten löschen</button>
+        </div>
+        <div id="modMsg" class="msg ok"></div>
+        <p class="foot" style="color:#5b6578;margin:6px 0 0">In der Moderation hat jede Karte ein × zum Löschen.</p>
+      </div>
+    </div>
+  </details>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var CFG = { url: 'https://xncbhgxajnvsbcxljjwb.supabase.co', key: 'sb_publishable_Sj8FK-XeTRdrfY1KUSSrsw_4AzAQGqw' };
+  var POLL = 2000, CARD_W = 23;
+  var COLORS = ['#fff3b0', '#cdebd8', '#f8cfd5', '#cfe4fb', '#e3d4f7', '#ffe0c2', '#d4f1f4', '#f3e1b8'];
+  var $ = function (id) { return document.getElementById(id); };
+  var dev = deviceId(), cards = [], rev = -1, dragging = false, editId = null, modPin = '', timer = null, busy = false;
+
+  function deviceId() {
+    var K = 'sp_device', id = '';
+    try { id = localStorage.getItem(K) || ''; } catch (e) { }
+    if (!/^[A-Za-z0-9_-]{8,64}$/.test(id)) {
+      var a = new Uint8Array(12); if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(a); else for (var i = 0; i < 12; i++) a[i] = Math.floor(Math.random() * 256);
+      id = Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+      try { localStorage.setItem(K, id); } catch (e) { }
+    }
+    return id;
+  }
+  function rpc(name, args) {
+    return fetch(CFG.url + '/rest/v1/rpc/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json', 'apikey': CFG.key }, body: JSON.stringify(args || {}), cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); });
+  }
+  function say(text, cls) { var m = $('msg'); m.textContent = text || ''; m.className = 'msg' + (cls ? ' ' + cls : ''); }
+  function hash(s) { var x = 5381; for (var i = 0; i < s.length; i++) x = ((x << 5) + x + s.charCodeAt(i)) | 0; return Math.abs(x); }
+  function norm(s) { return String(s || '').trim().toLowerCase().replace(/\s+/g, ' '); }
+
+  /* ---------- Brett ---------- */
+  var board = $('board');
+  function pos(c, i) {
+    if (typeof c.x === 'number' && typeof c.y === 'number') return { x: c.x, y: c.y };
+    var col = i % 4, row = Math.floor(i / 4);
+    return { x: 1.5 + col * 24.5, y: 16 + row * 200 };
+  }
+  function render() {
+    board.textContent = '';
+    var maxY = 0;
+    if (!cards.length) board.appendChild(el('div', { class: 'empty', text: 'Noch keine Karten. Lege oben die erste an.' }));
+    cards.forEach(function (c, i) {
+      var p = pos(c, i);
+      var h3 = el('h3', { text: c.f }), pp = el('p', { text: c.p });
+      var node = el('div', { class: 'card' + (c.m ? ' mine' : ''), tabindex: '0' }, [h3, pp]);
+      node.style.background = COLORS[hash(norm(c.f)) % COLORS.length];
+      node.style.setProperty('--r', ((hash(String(c.id)) % 5) - 2) + 'deg');
+      node.style.left = p.x.toFixed(2) + '%'; node.style.top = Math.round(p.y) + 'px';
+      var tools = el('div', { class: 'tools' });
+      if (c.m) {
+        tools.appendChild(el('button', { type: 'button', title: 'Bearbeiten', 'aria-label': 'Karte bearbeiten', text: '✎', onclick: function () { startEdit(c); } }));
+        tools.appendChild(el('button', { type: 'button', title: 'Löschen', 'aria-label': 'Karte löschen', text: '×', onclick: function () { removeOwn(c); } }));
+      } else if (modPin) {
+        tools.appendChild(el('button', { type: 'button', title: 'Löschen (Moderation)', 'aria-label': 'Karte löschen', text: '×', onclick: function () { removeMod(c); } }));
+      }
+      if (tools.childNodes.length) node.appendChild(tools);
+      node.addEventListener('pointerdown', function (e) { if (e.button > 0 || e.target.closest('.tools')) return; startDrag(node, c, e); });
+      board.appendChild(node);
+      maxY = Math.max(maxY, p.y + 190);
+    });
+    board.style.height = Math.max(560, maxY + 40) + 'px';
+  }
+  function el(tag, props, kids) {
+    var e = document.createElement(tag);
+    for (var k in (props || {})) { var v = props[k]; if (v == null || v === false) continue;
+      if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v; else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), v); else e.setAttribute(k, v); }
+    (kids || []).forEach(function (c) { if (c) e.appendChild(c); });
+    return e;
+  }
+  function startDrag(node, c, e) {
+    e.preventDefault();
+    var rect = board.getBoundingClientRect(), sx = e.clientX, sy = e.clientY, ox = parseFloat(node.style.left), oy = parseFloat(node.style.top), moved = false;
+    dragging = true; node.classList.add('drag');
+    try { node.setPointerCapture(e.pointerId); } catch (x) { }
+    function move(ev) {
+      var dx = (ev.clientX - sx) / rect.width * 100, dy = ev.clientY - sy;
+      if (Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) > 3) moved = true;
+      node.style.left = Math.max(0, Math.min(100 - CARD_W, ox + dx)).toFixed(2) + '%';
+      node.style.top = Math.max(0, Math.round(oy + dy)) + 'px';
+    }
+    function up() {
+      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+      node.classList.remove('drag'); dragging = false;
+      if (moved) {
+        c.x = parseFloat(node.style.left); c.y = parseFloat(node.style.top);
+        rpc('sp_move', { p_id: c.id, p_x: c.x, p_y: c.y }).then(function () { poll(true); }).catch(function () { say('Verschieben hat nicht geklappt.', 'err'); });
+        board.style.height = Math.max(parseFloat(board.style.height), c.y + 230) + 'px';
+      }
+    }
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+  }
+
+  /* ---------- Server ---------- */
+  function poll(force) {
+    clearTimeout(timer);
+    rpc('sp_list', { p_device: dev, p_rev: force ? -1 : rev }).then(function (j) {
+      $('status').textContent = 'Live verbunden';
+      if (j && Array.isArray(j.cards) && !dragging) { rev = j.rev; cards = j.cards.map(function (c) { return { id: Number(c.id), f: String(c.f || ''), p: String(c.p || ''), x: c.x == null ? null : Number(c.x), y: c.y == null ? null : Number(c.y), m: c.m === true }; }); render(); }
+    }).catch(function () { $('status').textContent = 'Verbindung verloren, neuer Versuch …'; })
+      .then(function () { timer = setTimeout(poll, POLL); });
+  }
+
+  /* ---------- Formular ---------- */
+  $('prio').addEventListener('input', function () { $('cnt').textContent = $('prio').value.length; });
+  function resetForm() { editId = null; $('field').value = ''; $('prio').value = ''; $('cnt').textContent = '0'; $('send').textContent = 'Karte anlegen'; $('cancel').hidden = true; }
+  function startEdit(c) { editId = c.id; $('field').value = c.f; $('prio').value = c.p; $('cnt').textContent = c.p.length; $('send').textContent = 'Änderung speichern'; $('cancel').hidden = false; say(''); window.scrollTo({ top: 0, behavior: 'smooth' }); $('prio').focus(); }
+  $('cancel').addEventListener('click', function () { resetForm(); say(''); });
+  $('send').addEventListener('click', function () {
+    if (busy) return;
+    var f = $('field').value.trim(), p = $('prio').value.trim();
+    if (f.length < 2) { say('Bitte gib den Namen deines Handlungsfelds ein.', 'err'); $('field').focus(); return; }
+    if (p.length < 5) { say('Bitte trage deine Top 2 Prioritäten ein.', 'err'); $('prio').focus(); return; }
+    busy = true; $('send').disabled = true;
+    rpc('sp_save', { p_device: dev, p_id: editId, p_field: f, p_prio: p }).then(function (r) {
+      busy = false; $('send').disabled = false;
+      if (r === 'ok') { var wasEdit = editId !== null; resetForm(); say(wasEdit ? '✓ Karte aktualisiert.' : '✓ Karte angelegt. Du findest sie auf dem Brett.', 'ok'); poll(true); }
+      else if (r === 'limit') say('Du hast schon 3 Karten. Ändere oder lösche eine bestehende Karte.', 'err');
+      else if (r === 'full') say('Das Brett ist voll.', 'err');
+      else if (r === 'notfound') { resetForm(); say('Diese Karte gibt es nicht mehr.', 'err'); poll(true); }
+      else say('Bitte prüfe deine Eingaben.', 'err');
+    }).catch(function () { busy = false; $('send').disabled = false; say('Senden hat nicht geklappt. Bitte nochmal versuchen.', 'err'); });
+  });
+  function removeOwn(c) {
+    if (!window.confirm('Karte „' + c.f + '“ löschen?')) return;
+    rpc('sp_remove', { p_device: dev, p_id: c.id }).then(function () { if (editId === c.id) resetForm(); poll(true); }).catch(function () { say('Löschen hat nicht geklappt.', 'err'); });
+  }
+
+  /* ---------- Moderation ---------- */
+  function removeMod(c) {
+    if (!window.confirm('Karte „' + c.f + '“ löschen?')) return;
+    rpc('sp_mod_remove', { p_pin: modPin, p_id: c.id }).then(function () { poll(true); }).catch(function () { });
+  }
+  $('pinGo').addEventListener('click', function () {
+    var p = $('pin').value.trim(); if (!p) return;
+    rpc('sp_mod_check', { p_pin: p }).then(function (r) {
+      if (r === 'ok') { modPin = p; $('modLogin').hidden = true; $('modTools').hidden = false; $('pinMsg').textContent = ''; render(); }
+      else $('pinMsg').textContent = 'PIN falsch.';
+    }).catch(function () { $('pinMsg').textContent = 'Keine Verbindung.'; });
+  });
+  $('pin').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('pinGo').click(); } });
+  $('copyAll').addEventListener('click', function () {
+    var txt = cards.map(function (c) { return c.f + '\n' + c.p; }).join('\n\n');
+    (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { $('modMsg').textContent = '✓ ' + cards.length + ' Karten kopiert.'; }).catch(function () { $('modMsg').textContent = 'Kopieren nicht möglich.'; });
+  });
+  $('arrange').addEventListener('click', function () {
+    rpc('sp_mod_arrange', { p_pin: modPin }).then(function () { $('modMsg').textContent = '✓ Karten angeordnet.'; poll(true); }).catch(function () { });
+  });
+  $('resetAll').addEventListener('click', function () {
+    if (!window.confirm('Wirklich ALLE Karten löschen?')) return;
+    rpc('sp_mod_reset', { p_pin: modPin }).then(function () { $('modMsg').textContent = '✓ Alle Karten gelöscht.'; poll(true); }).catch(function () { });
+  });
+
+  poll(true);
+})();
+</script>
+</body>
+</html>
