@@ -466,6 +466,13 @@ body.full #actWork { flex: 1 1 auto; min-height: 0; grid-template-rows: minmax(0
 body.full #actWork > * { min-height: 0; max-height: 100%; overflow: auto; }
 body.full #recap:not([hidden]) { display: block; }
 body.full .actside { position: static; }
+/* "Eingabe schließen" im Vollbild: Sticker-Bild links, Maßnahmen-Tabelle rechts, jede Spalte scrollt für sich */
+body.full[data-phase="closed"] .modscreen { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 10px 12px; }
+body.full[data-phase="closed"] .toolbar { grid-column: 1 / -1; }
+body.full[data-phase="closed"] #stickerArea:not([hidden]) { display: block; min-height: 0; overflow: auto; }
+body.full[data-phase="closed"] .board { width: 100%; }
+body.full[data-phase="closed"] #actWork { min-height: 0; overflow: auto; display: block; }
+body.full[data-phase="closed"] #actionArea:not([hidden]) { display: block; overflow: visible; }
 </style>
 </head>
 <body>
@@ -1033,7 +1040,7 @@ var RT = (function () {
     return wrap;
   }
   /* Vorgefertigte Tabelle: Maßnahme | Bis wann | Wer. Sticker lassen sich auf jede Zeile ziehen, leere Zeilen kann man direkt beschriften. */
-  var MINROWS = 8;
+  var MINROWS = 15;
   function actTable(items, fresh) {
     var wrap = h('div', { class: 'acttablewrap' });
     var owners = {}; items.forEach(function (x) { if (x.o) owners[x.o] = true; });
@@ -1085,6 +1092,7 @@ var RT = (function () {
     if (!$('stickerArea')) return;
     if (S.dragActive) { S.pendingRender = true; return; }
     var p = S.phase;
+    document.body.setAttribute('data-phase', p);
     [['phase-stickers', 'stickers'], ['phase-actions', 'actions'], ['phase-closed', 'closed']].forEach(function (x) {
       $(x[0]).setAttribute('aria-pressed', p === x[1] ? 'true' : 'false');
     });

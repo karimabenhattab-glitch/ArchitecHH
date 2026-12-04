@@ -753,7 +753,8 @@ var RT = (function () {
       board: function (dev) { return rpc('rt_board', { p_device: dev }); },
       take: function (dev, id) { return rpc('rt_take', { p_device: dev, p_id: id }); },
       setAct: function (pin, id, text, due, owner) { return rpc('rt_update_act', { p_pin: pin, p_id: id, p_t: text, p_due: due, p_owner: owner }); },
-      addAct: function (pin, text, due, owner) { return rpc('rt_add_act', { p_pin: pin, p_t: text, p_due: due, p_owner: owner }); }
+      addAct: function (pin, text, due, owner) { return rpc('rt_add_act', { p_pin: pin, p_t: text, p_due: due, p_owner: owner }); },
+      setMeta: function (dev, id, due, owner) { return rpc('rt_set_act_meta', { p_device: dev, p_id: id, p_due: due, p_owner: owner }); }
     };
   })();
 
@@ -978,7 +979,7 @@ var RT = (function () {
   }
 
   /* ---------- Tabelle live + Sticker aus dem Rückblick übernehmen (Drag and Drop oder Button) ---------- */
-  var boardTimer = null, boardData = null, boardSig = '', dragActive = false, MINROWS = 8;
+  var boardTimer = null, boardData = null, boardSig = '', dragActive = false, MINROWS = 15;
   function buildPool() {
     var sec = main().querySelector('section'); if (!sec || !$('mineList')) return;
     var drop = h('div', { id: 'pDrop', class: 'dropzone' }, [h('p', { class: 'hint', text: t('pTableHint') }), h('div', { id: 'pAll' })]);
@@ -1003,11 +1004,31 @@ var RT = (function () {
     clearTimeout(boardTimer);
     if (phase !== 'actions') return;
     RT.net.board(dev).then(function (j) {
-      if (j && Array.isArray(j.items) && !dragActive) {
+      var typing = document.activeElement && document.activeElement.tagName === 'INPUT' && $('pAll') && $('pAll').contains(document.activeElement);
+      if (j && Array.isArray(j.items) && !dragActive && !typing) {
         var sig = JSON.stringify(j.items);
         if (sig !== boardSig) { boardSig = sig; boardData = RT.group(j.items); renderPool(); renderTable(); }
       }
     }).catch(function () { }).then(function () { boardTimer = setTimeout(pollBoard, 2000); });
+  }
+  /* "Bis wann" / "Wer übernimmt": alle dürfen bei jeder Maßnahme ergänzen, gespeichert wird beim Verlassen des Feldes */
+  function metaCell(it, field) {
+    var isDue = field === 'd';
+    var inp = h('input', { class: 'inp', type: 'text', maxlength: isDue ? '40' : '60', value: it[field] || '',
+      placeholder: t(isDue ? 'actDuePh' : 'actOwnerPh'), 'aria-label': t(isDue ? 'actDueLbl' : 'actOwnerLbl') });
+    var saved = h('div', { class: 'actsaved', 'aria-live': 'polite' });
+    inp.addEventListener('change', function () {
+      if (!RT.net.configured()) { say('noServer', null, 'err'); return; }
+      var v = RT.clean(inp.value, isDue ? 40 : 60);
+      var due = isDue ? v : (it.d || ''), own = isDue ? (it.o || '') : v;
+      RT.net.setMeta(dev, it.id, due, own).then(function (r) {
+        if (r === 'ok') { it[field] = v; saved.textContent = t('actSaved'); setTimeout(function () { saved.textContent = ''; }, 1500); boardSig = ''; }
+        else if (r === 'closed') { RT.net.state().then(function (j) { applyPhase(j && j.phase); }); }
+        else say('pErr', null, 'err');
+      }).catch(function () { say('pErr', null, 'err'); });
+    });
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });
+    return h('td', {}, [inp, saved]);
   }
   function renderTable() {
     var box = $('pAll'); if (!box || !boardData) return;
@@ -1018,8 +1039,8 @@ var RT = (function () {
       tb.appendChild(h('tr', {}, [
         h('td', { class: 'nr', text: String(i + 1) }),
         h('td', { class: 'ro' + (it ? '' : ' empty') }, it ? [h('span', { text: it.t }), srcQ ? h('div', { class: 'src', text: t('actFrom', { q: srcQ.text }) }) : null] : [h('span', { text: '' })]),
-        h('td', { class: 'ro' + (it && it.d ? '' : ' empty'), text: it && it.d ? it.d : '' }),
-        h('td', { class: 'ro' + (it && it.o ? '' : ' empty'), text: it && it.o ? it.o : '' })]));
+        it ? metaCell(it, 'd') : h('td', { class: 'ro empty' }),
+        it ? metaCell(it, 'o') : h('td', { class: 'ro empty' })]));
     }
     box.appendChild(h('table', { class: 'acttable' }, [
       h('thead', {}, [h('tr', {}, [h('th', { text: '#' }), h('th', { text: t('actTextLbl') }), h('th', { text: t('actDueLbl') }), h('th', { text: t('actOwnerLbl') })])]), tb]));
