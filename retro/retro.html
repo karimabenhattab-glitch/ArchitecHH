@@ -754,7 +754,7 @@ var RT = (function () {
       take: function (dev, id) { return rpc('rt_take', { p_device: dev, p_id: id }); },
       setAct: function (pin, id, text, due, owner) { return rpc('rt_update_act', { p_pin: pin, p_id: id, p_t: text, p_due: due, p_owner: owner }); },
       addAct: function (pin, text, due, owner) { return rpc('rt_add_act', { p_pin: pin, p_t: text, p_due: due, p_owner: owner }); },
-      setMeta: function (dev, id, due, owner) { return rpc('rt_set_act_meta', { p_device: dev, p_id: id, p_due: due, p_owner: owner }); }
+      submitAct: function (dev, text, due, owner) { return rpc('rt_submit_act', { p_device: dev, p_t: text, p_due: due, p_owner: owner }); }
     };
   })();
 
@@ -905,7 +905,7 @@ var RT = (function () {
     if (kind === 'ok' && !RT.reduced()) box.appendChild(h('span', { class: 'thanks-star', 'aria-hidden': 'true' }, [RT.svg(RT.ICON.star)]));
     box.appendChild(h('span', { text: t(key, vars) }));
   }
-  function lock(on) { busy = on; var i = $('textInput'), b = $('sendBtn'); if (i) i.disabled = on; if (b) b.disabled = on; }
+  function lock(on) { busy = on; ['textInput', 'dueInput', 'ownerInput', 'sendBtn'].forEach(function (id) { var e = $(id); if (e) e.disabled = on; }); }
 
   /* ---------- state from the server ---------- */
   function applyPhase(p) {
@@ -965,9 +965,16 @@ var RT = (function () {
         h('p', { class: 'lead', text: t('pLeadA') })]),
       h('div', { class: 'card sendcard' }, [
         h('label', { class: 'field', for: 'textInput', text: t('pActionLabel') }),
-        h('div', { class: 'addrow' }, [
-          h('input', { id: 'textInput', class: 'inp', type: 'text', maxlength: String(LIMITS.action), autocomplete: 'off', enterkeyhint: 'send', 'aria-describedby': 'msg',
-            onkeydown: function (e) { if (e.key === 'Enter') { e.preventDefault(); send(); } } }),
+        h('div', { class: 'actgrid' }, [
+          h('label', { class: 'fa' }, [h('span', { text: t('actTextLbl') }),
+            h('input', { id: 'textInput', class: 'inp', type: 'text', maxlength: String(LIMITS.action), autocomplete: 'off', enterkeyhint: 'send', 'aria-describedby': 'msg',
+              onkeydown: function (e) { if (e.key === 'Enter') { e.preventDefault(); send(); } } })]),
+          h('label', {}, [h('span', { text: t('actDueLbl') }),
+            h('input', { id: 'dueInput', class: 'inp', type: 'text', maxlength: '40', autocomplete: 'off', placeholder: t('actDuePh'),
+              onkeydown: function (e) { if (e.key === 'Enter') { e.preventDefault(); send(); } } })]),
+          h('label', {}, [h('span', { text: t('actOwnerLbl') }),
+            h('input', { id: 'ownerInput', class: 'inp', type: 'text', maxlength: '60', autocomplete: 'off', placeholder: t('actOwnerPh'),
+              onkeydown: function (e) { if (e.key === 'Enter') { e.preventDefault(); send(); } } })]),
           h('button', { id: 'sendBtn', class: 'btn', type: 'button', onclick: send, text: t('pActionBtn') })]),
         h('p', { class: 'hint', id: 'countHint' }),
         h('div', { id: 'msg', class: 'msg', role: 'status', 'aria-live': 'polite' })
@@ -1004,31 +1011,11 @@ var RT = (function () {
     clearTimeout(boardTimer);
     if (phase !== 'actions') return;
     RT.net.board(dev).then(function (j) {
-      var typing = document.activeElement && document.activeElement.tagName === 'INPUT' && $('pAll') && $('pAll').contains(document.activeElement);
-      if (j && Array.isArray(j.items) && !dragActive && !typing) {
+      if (j && Array.isArray(j.items) && !dragActive) {
         var sig = JSON.stringify(j.items);
         if (sig !== boardSig) { boardSig = sig; boardData = RT.group(j.items); renderPool(); renderTable(); }
       }
     }).catch(function () { }).then(function () { boardTimer = setTimeout(pollBoard, 2000); });
-  }
-  /* "Bis wann" / "Wer übernimmt": alle dürfen bei jeder Maßnahme ergänzen, gespeichert wird beim Verlassen des Feldes */
-  function metaCell(it, field) {
-    var isDue = field === 'd';
-    var inp = h('input', { class: 'inp', type: 'text', maxlength: isDue ? '40' : '60', value: it[field] || '',
-      placeholder: t(isDue ? 'actDuePh' : 'actOwnerPh'), 'aria-label': t(isDue ? 'actDueLbl' : 'actOwnerLbl') });
-    var saved = h('div', { class: 'actsaved', 'aria-live': 'polite' });
-    inp.addEventListener('change', function () {
-      if (!RT.net.configured()) { say('noServer', null, 'err'); return; }
-      var v = RT.clean(inp.value, isDue ? 40 : 60);
-      var due = isDue ? v : (it.d || ''), own = isDue ? (it.o || '') : v;
-      RT.net.setMeta(dev, it.id, due, own).then(function (r) {
-        if (r === 'ok') { it[field] = v; saved.textContent = t('actSaved'); setTimeout(function () { saved.textContent = ''; }, 1500); boardSig = ''; }
-        else if (r === 'closed') { RT.net.state().then(function (j) { applyPhase(j && j.phase); }); }
-        else say('pErr', null, 'err');
-      }).catch(function () { say('pErr', null, 'err'); });
-    });
-    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });
-    return h('td', {}, [inp, saved]);
   }
   function renderTable() {
     var box = $('pAll'); if (!box || !boardData) return;
@@ -1039,8 +1026,8 @@ var RT = (function () {
       tb.appendChild(h('tr', {}, [
         h('td', { class: 'nr', text: String(i + 1) }),
         h('td', { class: 'ro' + (it ? '' : ' empty') }, it ? [h('span', { text: it.t }), srcQ ? h('div', { class: 'src', text: t('actFrom', { q: srcQ.text }) }) : null] : [h('span', { text: '' })]),
-        it ? metaCell(it, 'd') : h('td', { class: 'ro empty' }),
-        it ? metaCell(it, 'o') : h('td', { class: 'ro empty' })]));
+        h('td', { class: 'ro' + (it && it.d ? '' : ' empty'), text: it && it.d ? it.d : '' }),
+        h('td', { class: 'ro' + (it && it.o ? '' : ' empty'), text: it && it.o ? it.o : '' })]));
     }
     box.appendChild(h('table', { class: 'acttable' }, [
       h('thead', {}, [h('tr', {}, [h('th', { text: '#' }), h('th', { text: t('actTextLbl') }), h('th', { text: t('actDueLbl') }), h('th', { text: t('actOwnerLbl') })])]), tb]));
@@ -1109,11 +1096,13 @@ var RT = (function () {
     if (!txt) { say('pEmpty', null, 'err'); inp.focus(); return; }
     if (mine[k].length >= limitNow()) { say(phase === 'actions' ? 'pActionLimit' : 'pLimitQ', { n: limitNow() }, 'info'); return; }
     if (!RT.net.configured()) { say('noServer', null, 'err'); return; }
+    var dueV = '', ownV = '';
+    if (phase === 'actions') { dueV = RT.clean($('dueInput').value, 40); ownV = RT.clean($('ownerInput').value, 60); }
     lock(true);
-    RT.net.submit(dev, k, txt).then(function (r) {
+    (phase === 'actions' ? RT.net.submitAct(dev, txt, dueV, ownV) : RT.net.submit(dev, k, txt)).then(function (r) {
       lock(false);
       if (r === 'ok') {
-        inp.value = ''; say(phase === 'actions' ? 'pActionThanks' : 'pThanks', null, 'ok');
+        inp.value = ''; if (phase === 'actions') { $('dueInput').value = ''; $('ownerInput').value = ''; boardSig = ''; pollBoard(); } say(phase === 'actions' ? 'pActionThanks' : 'pThanks', null, 'ok');
         refreshMine().then(function () { var i = $('textInput'); if (i && !i.disabled) i.focus(); });
       }
       else if (r === 'closed') { RT.net.state().then(function (j) { applyPhase(j && j.phase); }); }
@@ -1138,8 +1127,8 @@ var RT = (function () {
     } else if (phase === 'actions') {
       var ch = $('countHint'); if (ch) ch.textContent = t('pActionCount', { n: mine.act.length, m: LIMITS.perAction });
       fillList(mine.act, 'pActionsEmpty', 'za');
-      var fullA = mine.act.length >= LIMITS.perAction, ia = $('textInput'), ba = $('sendBtn');
-      if (!busy) { if (ia) ia.disabled = fullA; if (ba) ba.disabled = fullA; }
+      var fullA = mine.act.length >= LIMITS.perAction;
+      if (!busy) ['textInput', 'dueInput', 'ownerInput', 'sendBtn'].forEach(function (id) { var e = $(id); if (e) e.disabled = fullA; });
       if (fullA) say('pActionLimit', { n: LIMITS.perAction }, 'info');
     }
   }
